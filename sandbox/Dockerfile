@@ -4,7 +4,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         xvfb x11vnc novnc websockify fluxbox xdotool scrot \
-        firefox-esr fonts-dejavu-core ca-certificates curl python3 bash procps \
+        firefox-esr fonts-dejavu-core ca-certificates curl \
+        python3 python3-venv bash procps apt-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Playwright gets its own Python environment and stores browsers outside /root,
+# because /root is a persistent volume and would hide anything installed there.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN python3 -m venv /opt/browser \
+    && /opt/browser/bin/pip install --no-cache-dir playwright==1.47.0 \
+    && /opt/browser/bin/playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
