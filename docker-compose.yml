@@ -48,7 +48,7 @@ services:
     volumes:
       - sandbox_home:/root     # files and installs survive container restarts
     shm_size: "512m"
-    mem_limit: 3g
+    mem_limit: 4g
     cpus: 4
     restart: unless-stopped
 
