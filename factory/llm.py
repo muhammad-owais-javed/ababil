@@ -20,17 +20,20 @@ def model_for(role, roles=None):
     return roles[role]
 
 
-def generate(role, prompt, roles=None, url=OLLAMA_URL, timeout=120):
+def generate(role, prompt, roles=None, url=OLLAMA_URL, timeout=120, schema=None):
     cfg = model_for(role, roles)
-    body = json.dumps({
+    payload = {
         "model": cfg["model"],
         "prompt": prompt,
         "stream": False,
         "options": {"temperature": cfg.get("temperature", 0.2)},
-    }).encode()
+    }
+    if schema is not None:
+        # Ollama constrains the reply to this JSON schema.
+        payload["format"] = schema
     req = urllib.request.Request(
         f"{url}/api/generate",
-        data=body,
+        data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
