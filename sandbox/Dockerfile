@@ -19,6 +19,7 @@ RUN python3 -m venv /opt/browser \
 RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 
 COPY api.py /opt/sandbox/api.py
+COPY browser_api.py /opt/sandbox/browser_api.py
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
