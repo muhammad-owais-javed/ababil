@@ -8,11 +8,21 @@ def check_spec(text):
     problems = []
     if not re.search(r"^# .+", text, re.MULTILINE):
         problems.append("missing a title line starting with '# '")
-    numbers = [int(n) for n in REQUIREMENT.findall(text)]
+
+    matches = list(REQUIREMENT.finditer(text))
+    numbers = [int(m.group(1)) for m in matches]
+
     if len(numbers) < 3:
         problems.append(f"need at least 3 numbered requirements, found {len(numbers)}")
-    elif numbers != list(range(1, len(numbers) + 1)):
+        return problems
+    if numbers != list(range(1, len(numbers) + 1)):
         problems.append("requirement numbers must run 1, 2, 3 in order")
-    if "acceptance" not in text.lower():
-        problems.append("missing acceptance criteria under each requirement")
+        return problems
+
+    # Each requirement's block runs from its number to the next requirement (or the end).
+    for i, match in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        block = text[match.end():end]
+        if "acceptance" not in block.lower():
+            problems.append(f"requirement {numbers[i]} has no acceptance criteria under it")
     return problems
