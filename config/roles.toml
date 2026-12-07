@@ -1,0 +1,8 @@
+# Each stage asks for a role. Only this file decides which model serves it.
+[roles.spec]
+model = "qwen2.5:3b"
+temperature = 0.2
+
+[roles.code]
+model = "qwen2.5:3b"   # TODO: replace with a coder model once measured with `ollama ps`
+temperature = 0.1
