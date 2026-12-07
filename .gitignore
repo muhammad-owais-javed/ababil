@@ -6,7 +6,8 @@ __pycache__/
 web/node_modules
 
 # Internal Doc
-doc/
+docs/
 
 # Testing
 results/
+evals/results/
