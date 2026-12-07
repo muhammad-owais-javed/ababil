@@ -34,36 +34,41 @@ services:
       ollama-engine:
         condition: service_healthy
     restart: "no"
+  
+  # ---- Legacy: earlier browser and sandbox work. Not started by default. ----
+  # Start with: docker compose --profile legacy up -d sandbox agent
   sandbox:
-    build: ./sandbox
+    profiles: ["legacy"]
+    build: ./legacy/sandbox
     container_name: sandbox-service
     environment:
-      - VNC_PASSWORD=${VNC_PASSWORD:?set VNC_PASSWORD in .env}
-      - SANDBOX_TOKEN=${SANDBOX_TOKEN:?set SANDBOX_TOKEN in .env}
+      - VNC_PASSWORD=${VNC_PASSWORD:-}
+      - SANDBOX_TOKEN=${SANDBOX_TOKEN:-}
       - SCREEN_SIZE=1280x800
     ports:
-      - "127.0.0.1:6080:6080"   # viewer, this machine only
+      - "127.0.0.1:6080:6080"
     expose:
-      - "8001"                  # API, reachable only inside the Docker network
-      - "8002"                  # browser API, inside the Docker network only
+      - "8001"
+      - "8002"
     volumes:
-      - sandbox_home:/root     # files and installs survive container restarts
+      - sandbox_home:/root
     shm_size: "512m"
     mem_limit: 4g
     cpus: 4
     restart: unless-stopped
 
   agent:
-    build: ./agent
+    profiles: ["legacy"]
+    build: ./legacy/agent
     container_name: agent-service
     environment:
       - OLLAMA_URL=http://ollama-engine:11434
       - LLM_MODELS=${LLM_MODELS:?set LLM_MODELS in .env}
       - SANDBOX_URL=http://sandbox-service:8001
-      - SANDBOX_TOKEN=${SANDBOX_TOKEN:?set SANDBOX_TOKEN in .env}
+      - SANDBOX_TOKEN=${SANDBOX_TOKEN:-}
       - BROWSER_URL=http://sandbox-service:8002
     ports:
-      - "127.0.0.1:8080:8080"   # watch page and task input, this machine only
+      - "127.0.0.1:8080:8080"
     depends_on:
       ollama-engine:
         condition: service_healthy
