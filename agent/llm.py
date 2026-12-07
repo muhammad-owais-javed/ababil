@@ -7,13 +7,19 @@ MODEL = os.environ["LLM_MODELS"].split(",")[0].strip()
 NUM_CTX = int(os.environ.get("AGENT_NUM_CTX", "4096"))
 TIMEOUT = float(os.environ.get("AGENT_MODEL_TIMEOUT", "90"))
 
-# Ollama constrains the reply to this shape, so the model can't invent other action names.
+# Ollama constrains the reply to this shape, so the model can't invent action names.
 ACTION_SCHEMA = {
     "type": "object",
     "properties": {
-        "action": {"type": "string", "enum": ["exec", "done"]},
+        "action": {"type": "string", "enum": [
+            "exec", "done", "browser_open", "browser_click", "browser_type", "browser_close",
+        ]},
         "command": {"type": "string"},
         "answer": {"type": "string"},
+        "url": {"type": "string"},
+        "ref": {"type": "integer"},
+        "text": {"type": "string"},
+        "submit": {"type": "boolean"},
     },
     "required": ["action"],
 }

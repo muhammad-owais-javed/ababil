@@ -33,7 +33,7 @@
   .ev .meta { font-size: 11px; color: var(--muted); }
   .ev pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 12px;
             background: var(--bg); padding: 8px; border-radius: 6px; font-family: ui-monospace, monospace; }
-  .task { border-color: #0891b2; } .step { border-color: #6b7280; } .model { border-color: #2563eb; }
+  .task { border-color: #0891b2; } .step { border-color: #6b7280; } .model { border-color: #2563eb; } .page { border-color: #0ea5e9; }
   .invalid, .error { border-color: #dc2626; } .command { border-color: #d97706; }
   .result { border-color: #059669; } .finished { border-color: #7c3aed; } .stopnote { border-color: #f59e0b; }
 
@@ -202,6 +202,9 @@ function render(e) {
       setRunning(true, e.mode);
       add("stopnote", `${e.time}  ${e.mode === "now" ? "stop now requested" : "stop after this step requested"}`,
           e.mode === "now" ? "Cancelling the running command." : "Will halt when the current step finishes.");
+      break;
+    case "page":
+      add("page", `${e.time}  page: ${e.title}`, `${e.url}\n\n${e.summary}`);
       break;
     case "error":
       add("error", `${e.time}  error`, e.message);
