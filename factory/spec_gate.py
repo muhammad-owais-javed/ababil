@@ -23,6 +23,9 @@ def check_spec(text):
     for i, match in enumerate(matches):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
         block = text[match.end():end]
-        if "acceptance" not in block.lower():
-            problems.append(f"requirement {numbers[i]} has no acceptance criteria under it")
+        if "acceptance" not in block.lower() or "- " not in block:
+            problems.append(
+                f"requirement {numbers[i]} has no acceptance criteria under it "
+                "(write them as bullet points)"
+            )
     return problems
