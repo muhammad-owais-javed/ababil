@@ -21,6 +21,7 @@ fluxbox >/dev/null 2>&1 &
 x11vnc -display :1 -forever -shared -passwd "$VNC_PASSWORD" -rfbport 5900 -quiet &
 websockify --web /usr/share/novnc 6080 localhost:5900 &
 python3 /opt/sandbox/api.py &
+/opt/browser/bin/python /opt/sandbox/browser_api.py &
 
 # If any part stops, exit.
 wait -n
