@@ -1,83 +1,104 @@
-"""Learn stage: request -> JSON spec (schema-enforced) -> gates -> retries."""
+"""Learn stage: request -> parts -> JSON spec (schema-enforced) -> gates -> retries."""
 import json
 
 from factory.llm import generate
-from factory.learn.spec_gate import (
-    MIN_REQUIREMENTS,
-    MIN_SOURCE_WORDS,
-    check_spec,
-    check_traceability,
-)
+from factory.learn.fragments import split_request
+from factory.learn.spec_gate import check_spec, check_traceability, requirement_bounds
 
-SPEC_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "title": {"type": "string"},
-        "summary": {"type": "string"},
-        "requirements": {
-            "type": "array",
-            "minItems": MIN_REQUIREMENTS,
-            "items": {
-                "type": "object",
-                "properties": {
-                    "text": {"type": "string"},
-                    "source": {"type": "string"},
-                    "acceptance": {"type": "array", "items": {"type": "string"}},
+
+class NeedsClarification(Exception):
+    """Raised when the request has no clear parts to work from."""
+
+    def __init__(self, question):
+        super().__init__(question)
+        self.question = question
+
+
+def spec_schema(min_requirements):
+    return {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "summary": {"type": "string"},
+            "requirements": {
+                "type": "array",
+                "minItems": min_requirements,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "sources": {"type": "array", "items": {"type": "integer"}},
+                        "acceptance": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["text", "sources", "acceptance"],
                 },
-                "required": ["text", "source", "acceptance"],
             },
         },
-    },
-    "required": ["title", "summary", "requirements"],
-}
+        "required": ["title", "summary", "requirements"],
+    }
+
 
 PROMPT = """You write software specifications.
-Turn the request below into a spec. Give it a title, a short summary,
-and at least {min_requirements} requirements. Each requirement has:
+Turn the request below into a spec. Give it a title and a short summary.
+Write between {low} and {high} requirements. Each requirement has:
 - "text": a short statement of what the software must do
-- "source": an exact phrase of at least {min_source_words} words, copied from the request, that this requirement comes from
+- "sources": the numbers of the request parts (listed below) that this requirement comes from
 - "acceptance": a list of checks that someone could test
-Do not add any requirement that the request does not ask for.
+
+Rules:
+- Each part belongs to at most one requirement.
+- Describe only what the request asks for. Do not add error handling, validation, real-time behaviour, settings, saving, accounts, or other features unless the request names them.
+- If the request has one part, write one requirement and keep the spec to that scope.
 
 Request:
 {request}
+
+Request parts:
+{parts}
 """
 
 
-def render_spec(data):
+def build_prompt(request, parts):
+    low, high = requirement_bounds(len(parts))
+    numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(parts, start=1))
+    return PROMPT.format(low=low, high=high, request=request, parts=numbered)
+
+
+def render_spec(data, parts):
     lines = [f"# {data['title'].strip()}", "", data["summary"].strip(), ""]
     for i, req in enumerate(data["requirements"], start=1):
+        quoted = "; ".join(parts[s - 1] for s in req["sources"])
         lines.append(f"{i}. {req['text'].strip()}")
-        lines.append(f'Source: "{req["source"].strip()}"')
+        lines.append(f'Source: "{quoted}"')
         lines.append("Acceptance:")
         lines.extend(f"- {a.strip()}" for a in req["acceptance"])
         lines.append("")
     return "\n".join(lines)
 
 
-def build_prompt(request):
-    return PROMPT.format(
-        request=request,
-        min_requirements=MIN_REQUIREMENTS,
-        min_source_words=MIN_SOURCE_WORDS,
-    )
-
-
 def write_spec(request, max_attempts=3, generator=generate):
+    parts = split_request(request)
+    if not parts:
+        raise NeedsClarification(
+            "I could not find anything the software should do. "
+            "Please describe what it should do, for example: 'a page where a user ...'."
+        )
+    low, _ = requirement_bounds(len(parts))
+
     feedback = ""
     for attempt in range(1, max_attempts + 1):
-        prompt = build_prompt(request)
+        prompt = build_prompt(request, parts)
         if feedback:
             prompt += f"\nYour previous answer failed these checks: {feedback}\nFix them.\n"
-        raw = generator("spec", prompt, schema=SPEC_SCHEMA)
+        raw = generator("spec", prompt, schema=spec_schema(low))
         try:
             data = json.loads(raw)
-            text = render_spec(data)
-            trace = check_traceability(data["requirements"], request)
-        except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
-            feedback = "reply was not a valid spec object"
-            continue
-        problems = trace + check_spec(text)
+            problems = check_traceability(data["requirements"], parts)
+            if not problems:
+                text = render_spec(data, parts)
+                problems = check_spec(text, min_requirements=low)
+        except (json.JSONDecodeError, KeyError, TypeError, AttributeError, IndexError):
+            problems = ["reply was not a valid spec object"]
         if not problems:
             return text, attempt
         feedback = "; ".join(problems)

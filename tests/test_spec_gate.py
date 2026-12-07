@@ -1,12 +1,20 @@
 import unittest
 
 from factory.learn.spec_gate import check_spec, check_traceability
-from tests.fixtures import BAD, GOOD, GOOD_DATA, GROUPED_AT_END, REQUEST, with_source
+from tests.fixtures import (
+    BAD, FRAGMENTS, GOOD, GOOD_DATA, GROUPED_AT_END, ONE_REQ_TEXT, with_sources,
+)
 
 
 class SpecGateTests(unittest.TestCase):
     def test_good_spec_passes(self):
         self.assertEqual(check_spec(GOOD), [])
+
+    def test_one_requirement_passes_when_minimum_is_one(self):
+        self.assertEqual(check_spec(ONE_REQ_TEXT, min_requirements=1), [])
+
+    def test_one_requirement_fails_the_default_minimum(self):
+        self.assertTrue(any("at least 3" in p for p in check_spec(ONE_REQ_TEXT)))
 
     def test_missing_title_fails(self):
         self.assertTrue(any("title" in p for p in check_spec(GOOD.replace("# ", ""))))
@@ -35,24 +43,32 @@ class SpecGateTests(unittest.TestCase):
 
 
 class TraceabilityTests(unittest.TestCase):
-    def test_sources_from_request_pass(self):
-        self.assertEqual(check_traceability(GOOD_DATA["requirements"], REQUEST), [])
+    def test_valid_sources_pass(self):
+        self.assertEqual(check_traceability(GOOD_DATA["requirements"], FRAGMENTS), [])
 
-    def test_invented_scope_fails(self):
-        problems = check_traceability(with_source(2, "shows the total")["requirements"], REQUEST)
-        self.assertTrue(any("requirement 3" in p and "not in the request" in p for p in problems))
+    def test_nonexistent_part_fails(self):
+        problems = check_traceability(with_sources(0, [9])["requirements"], FRAGMENTS)
+        self.assertTrue(any("requirement 1" in p and "does not exist" in p for p in problems))
 
-    def test_missing_source_fails(self):
+    def test_non_integer_part_fails(self):
+        problems = check_traceability(with_sources(0, ["2"])["requirements"], FRAGMENTS)
+        self.assertTrue(any("does not exist" in p for p in problems))
+
+    def test_missing_sources_fails(self):
         reqs = [{"text": "x", "acceptance": ["y"]}]
-        self.assertTrue(any("no source" in p for p in check_traceability(reqs, REQUEST)))
+        self.assertTrue(any("must name" in p for p in check_traceability(reqs, FRAGMENTS)))
 
-    def test_matching_ignores_case_and_spacing(self):
-        reqs = [{"text": "x", "source": "  A USER   adds. ", "acceptance": []}]
-        self.assertEqual(check_traceability(reqs, REQUEST), [])
+    def test_empty_sources_fails(self):
+        reqs = [{"text": "x", "sources": [], "acceptance": ["y"]}]
+        self.assertTrue(any("must name" in p for p in check_traceability(reqs, FRAGMENTS)))
 
-    def test_single_word_source_fails(self):
-        reqs = [{"text": "x", "source": "adds", "acceptance": []}]
-        self.assertTrue(any("at least 2 words" in p for p in check_traceability(reqs, REQUEST)))
+    def test_part_shared_between_requirements_fails(self):
+        problems = check_traceability(with_sources(1, [2])["requirements"], FRAGMENTS)
+        self.assertTrue(any("used by requirement 1 and requirement 2" in p for p in problems))
+
+    def test_same_part_listed_twice_fails(self):
+        reqs = [{"text": "x", "sources": [2, 2], "acceptance": ["y"]}]
+        self.assertTrue(any("twice" in p for p in check_traceability(reqs, FRAGMENTS)))
 
 
 if __name__ == "__main__":
