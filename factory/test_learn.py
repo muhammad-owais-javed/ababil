@@ -18,6 +18,19 @@ Acceptance:
 - The total equals the sum of all amounts.
 """
 
+# Same requirements, but all acceptance criteria grouped at the bottom.
+GROUPED_AT_END = """# Expense tracker
+
+1. Users can add an expense.
+2. Users can delete an expense.
+3. The page shows the total.
+
+Acceptance:
+- Adding an expense shows it in the list.
+- Deleting an expense removes its row.
+- The total equals the sum of all amounts.
+"""
+
 BAD = "Here is your spec:\n1. Add expenses\n"
 
 
@@ -35,13 +48,21 @@ class SpecGateTests(unittest.TestCase):
         out_of_order = GOOD.replace("2. Users can delete", "5. Users can delete")
         self.assertTrue(any("in order" in p for p in check_spec(out_of_order)))
 
-    def test_missing_acceptance_fails(self):
-        self.assertTrue(any("acceptance" in p for p in check_spec(GOOD.replace("Acceptance:", "Notes:").replace("acceptance", ""))))
+    def test_criteria_grouped_at_end_fail(self):
+        problems = check_spec(GROUPED_AT_END)
+        self.assertTrue(any("requirement 1" in p for p in problems))
+
+    def test_requirement_without_criteria_fails(self):
+        no_criteria_for_two = GOOD.replace(
+            "2. Users can delete an expense.\nAcceptance:\n- Deleting an expense removes its row.\n",
+            "2. Users can delete an expense.\n",
+        )
+        self.assertTrue(any("requirement 2" in p for p in check_spec(no_criteria_for_two)))
 
 
 class WriteSpecTests(unittest.TestCase):
     def test_retries_until_the_gate_passes(self):
-        replies = iter([BAD, GOOD])
+        replies = iter([GROUPED_AT_END, GOOD])
         text, attempt = write_spec("expenses", generator=lambda role, prompt: next(replies))
         self.assertEqual(attempt, 2)
         self.assertEqual(check_spec(text), [])
