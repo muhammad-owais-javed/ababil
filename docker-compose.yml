@@ -45,6 +45,7 @@ services:
       - "127.0.0.1:6080:6080"   # viewer, this machine only
     expose:
       - "8001"                  # API, reachable only inside the Docker network
+      - "8002"                  # browser API, inside the Docker network only
     volumes:
       - sandbox_home:/root     # files and installs survive container restarts
     shm_size: "512m"
@@ -60,6 +61,7 @@ services:
       - LLM_MODELS=${LLM_MODELS:?set LLM_MODELS in .env}
       - SANDBOX_URL=http://sandbox-service:8001
       - SANDBOX_TOKEN=${SANDBOX_TOKEN:?set SANDBOX_TOKEN in .env}
+      - BROWSER_URL=http://sandbox-service:8002
     ports:
       - "127.0.0.1:8080:8080"   # watch page and task input, this machine only
     depends_on:
