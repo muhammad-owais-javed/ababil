@@ -1,9 +1,21 @@
+# Secrets and local settings
 .env
 
 # Cache
 .vscode/
-__pycache__/
 web/node_modules
+
+# Python caches and virtual environments
+__pycache__/
+*.pyc
+.venv/
+
+# Generated code lives in its own repo;
+workspace/*
+!workspace/.gitkeep
+
+# Run records are local output
+runs/
 
 # Internal Doc
 docs/
@@ -11,3 +23,8 @@ docs/
 # Testing
 results/
 evals/results/
+
+# Editor and OS files
+.DS_Store
+.vscode/
+.idea/
